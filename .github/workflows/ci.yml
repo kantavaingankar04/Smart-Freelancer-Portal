@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  build:
+    name: Build and Verification
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Create placeholder .env files for build
+      - name: Create Backend .env
+        run: |
+          echo "DATABASE_URL=postgresql://mock:mock@localhost:5432/mock" >> apps/api/.env
+          echo "STRIPE_SECRET_KEY=mock_sk_test_123" >> apps/api/.env
+
+      - name: Create Frontend .env
+        run: |
+          echo "NEXT_PUBLIC_FIREBASE_API_KEY=mock-key" >> apps/web/.env
+          echo "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=mock.firebaseapp.com" >> apps/web/.env
+          echo "NEXT_PUBLIC_FIREBASE_PROJECT_ID=mock-project" >> apps/web/.env
+          echo "NEXT_PUBLIC_API_URL=http://localhost:3001" >> apps/web/.env
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+        working-directory: apps/api
+
+      - name: Build Backend (NestJS)
+        run: npm run build --workspace=apps/api
+
+      - name: Build Frontend (Next.js)
+        run: npm run build --workspace=apps/web
